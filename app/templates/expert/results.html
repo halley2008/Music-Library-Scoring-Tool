@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}专家评分结果{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Review History</p>
+    <h1>专家评分结果</h1>
+    <p class="subtle">查看当前账号提交过的专家评分记录。</p>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th>
+          <th>总均分</th>
+          <th>状态</th>
+          <th>评价</th>
+          <th>时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rating in ratings %}
+          <tr>
+            <td><span class="track-code compact">{{ rating.track.display_code }}</span></td>
+            <td class="metric">{{ rating.total_score }}</td>
+            <td><span class="status-badge {{ status_class(rating.track.status) }}">{{ status_label(rating.track.status) }}</span></td>
+            <td>{{ rating.comment or "" }}</td>
+            <td class="muted">{{ rating.created_at }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="empty-cell">暂无评分结果</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

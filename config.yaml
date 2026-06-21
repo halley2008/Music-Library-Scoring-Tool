@@ -1,0 +1,23 @@
+server:
+  host: "0.0.0.0"
+  port: 8000
+
+database:
+  url: "sqlite:///data/app.db"
+
+paths:
+  audio_library_dir: "audio"
+  metadata_template_path: "audio/metadata_import_template.xlsx"
+  backup_dir: "data/backups"
+
+logging:
+  file: "logs/app.log"
+  max_bytes: 20971520
+  backup_count: 10
+
+security:
+  session_secret: "replace-with-random-secret-before-deploy"
+  session_days: 7
+
+app:
+  version: "0.1.4"

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}曲库打分工具{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ static_version }}">
+  <script src="/static/vendor/htmx.min.js?v={{ static_version }}" defer></script>
+  <script src="/static/js/app.js?v={{ static_version }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">M</span>
+      <span>曲库打分工具</span>
+    </a>
+    <nav class="nav">
+      {% if request.session.get("role") == "admin" %}
+        <a href="/admin" class="{% if request.url.path == '/admin' %}active{% endif %}">首页</a>
+        <a href="/admin/tracks" class="{% if request.url.path.startswith('/admin/tracks') %}active{% endif %}">歌曲</a>
+        <a href="/admin/import" class="{% if request.url.path.startswith('/admin/import') %}active{% endif %}">元数据</a>
+        <a href="/admin/users" class="{% if request.url.path.startswith('/admin/users') %}active{% endif %}">用户</a>
+      {% elif request.session.get("role") == "expert" %}
+        <a href="/expert/tracks" class="{% if request.url.path.startswith('/expert/tracks') %}active{% endif %}">专家评分池</a>
+        <a href="/expert/results" class="{% if request.url.path.startswith('/expert/results') %}active{% endif %}">评分结果</a>
+      {% elif request.session.get("role") == "novice" %}
+        <a href="/novice/rate" class="{% if request.url.path.startswith('/novice/rate') %}active{% endif %}">普通用户评分</a>
+        <a href="/novice/history" class="{% if request.url.path.startswith('/novice/history') %}active{% endif %}">已评分</a>
+      {% endif %}
+    </nav>
+    {% if request.session.get("username") %}
+      <form method="post" action="/logout" class="session-form">
+        <span class="user-chip">{{ role_label(request.session.get("role")) }} · {{ request.session.get("username") }}</span>
+        <button type="submit" class="ghost small">退出</button>
+      </form>
+    {% endif %}
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

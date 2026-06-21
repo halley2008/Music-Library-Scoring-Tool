@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}专家评分{% endblock %}
+{% block content %}
+<section class="rating-shell expert-rating">
+  <div class="rating-context">
+    <p class="eyebrow">Expert Review</p>
+    {% if track %}
+      <h1>{{ track.display_code }}</h1>
+      <p class="subtle">请基于听感完成多维评分。</p>
+    {% else %}
+      <h1>歌曲不存在</h1>
+    {% endif %}
+  </div>
+
+  <section class="panel rating-card">
+    {% if not track %}
+      <div class="empty-state">
+        <h2>评分任务不存在</h2>
+        <p>请返回专家评分池重新选择歌曲。</p>
+        <a class="button" href="/expert/tracks">返回评分池</a>
+      </div>
+    {% else %}
+      {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+      <audio class="audio-player" controls preload="metadata">
+        <source src="/tracks/{{ track.id }}/audio" type="audio/{{ track.format }}">
+      </audio>
+      <form method="post" action="/expert/tracks/{{ track.id }}/ratings" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="dimension-grid">
+          {% for dimension in dimensions %}
+            <label>{{ dimension.name }}
+              <div class="score-control">
+                <input type="range" min="1" max="5" step="0.1" value="1.0" data-score-range>
+                <input type="number" name="dimension_{{ dimension.id }}" min="1" max="5" step="0.1" value="1.0" required data-score-number>
+              </div>
+            </label>
+          {% endfor %}
+        </div>
+        <label>主观评价
+          <textarea name="comment" maxlength="500" placeholder="可选；填写时建议 10 到 500 字"></textarea>
+        </label>
+        <div class="action-row">
+          <a class="button secondary" href="/expert/tracks">返回</a>
+          <button type="submit">提交专家评分</button>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

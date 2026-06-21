@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+sqlalchemy
+jinja2
+python-multipart
+pyyaml
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+itsdangerous
+mutagen
+openpyxl
+pytest
+httpx2

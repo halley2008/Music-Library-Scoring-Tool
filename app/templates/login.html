@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<section class="page-hero auth-hero">
+  <div>
+    <p class="eyebrow">Music Review Console</p>
+    <h1>选择身份进入评分流程</h1>
+    <p class="subtle">普通用户快速盲评，专家和管理员使用账号密码登录。</p>
+  </div>
+</section>
+
+<div class="login-grid">
+  <section class="panel auth-card">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">普通用户</p>
+        <h2>仅输入用户名</h2>
+      </div>
+    </div>
+    <form method="post" action="/login/novice" class="form">
+      <label>用户名
+        <input name="username" required autocomplete="username" placeholder="例如 zhangsan">
+      </label>
+      <button type="submit">开始评分</button>
+    </form>
+  </section>
+
+  <section class="panel auth-card">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">专家 / 管理员</p>
+        <h2>账号密码登录</h2>
+      </div>
+    </div>
+    {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+    <form method="post" action="/login/password" class="form">
+      <label>用户名
+        <input name="username" required autocomplete="username" placeholder="请输入账号">
+      </label>
+      <label>密码
+        <input name="password" type="password" required autocomplete="current-password" placeholder="请输入密码">
+      </label>
+      <button type="submit">登录</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

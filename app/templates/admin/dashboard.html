@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}管理员首页{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Admin Console</p>
+    <h1>管理员首页</h1>
+    <p class="subtle">扫描音源、查看状态分布，并生成数据库备份。</p>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <div class="stat-card primary">
+    <span>歌曲总数</span>
+    <strong>{{ total }}</strong>
+  </div>
+  {% for key, value in counts.items() %}
+    <div class="stat-card">
+      <span>{{ status_label(key) }}</span>
+      <strong>{{ value }}</strong>
+    </div>
+  {% endfor %}
+</section>
+
+<section class="dashboard-grid">
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Audio Library</p>
+        <h2>音源目录</h2>
+      </div>
+      {% if audio_dir_exists %}
+        <span class="status-badge success">可读</span>
+      {% else %}
+        <span class="status-badge danger">不可读</span>
+      {% endif %}
+    </div>
+    <p class="path-line">{{ audio_dir }}</p>
+    {% if last_scan %}
+      <div class="scan-summary">
+        <span>新增 {{ last_scan.added_count }}</span>
+        <span>重复 {{ last_scan.duplicate_count }}</span>
+        <span>缺失 {{ last_scan.missing_count }}</span>
+        <span>失败 {{ last_scan.failed_count }}</span>
+      </div>
+    {% endif %}
+    <form method="post" action="/admin/tracks/scan" class="form inline-panel">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>新批次名称
+        <input name="new_batch_name" placeholder="留空则使用默认批次">
+      </label>
+      <label>备注
+        <input name="batch_note" placeholder="可选">
+      </label>
+      <button type="submit">扫描音源目录</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Backup</p>
+        <h2>数据库备份</h2>
+      </div>
+    </div>
+    <p class="subtle">手动生成当前 SQLite 数据库和配置快照，用于上线前或批量操作前留档。</p>
+    <form method="post" action="/admin/backups" class="action-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">生成备份</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

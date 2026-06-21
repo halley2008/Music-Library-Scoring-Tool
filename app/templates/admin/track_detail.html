@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}歌曲详情{% endblock %}
+{% block content %}
+<section class="page-header detail-header">
+  <div>
+    <p class="eyebrow">Track Detail</p>
+    <h1>{{ track.title or track.display_code }}</h1>
+    <p class="subtle">{{ track.relative_path }}</p>
+  </div>
+  <span class="status-badge {{ status_class(track.status) }}">{{ status_label(track.status) }}</span>
+</section>
+
+{% if screening_result %}
+<section class="panel">
+  <p class="notice neutral">
+    {{ screening_result.message }}；有效评分人数 {{ screening_result.active_count }}。
+    {% if screening_result.old_status != screening_result.new_status %}
+      状态：{{ status_label(screening_result.old_status) }} -> {{ status_label(screening_result.new_status) }}
+    {% endif %}
+  </p>
+</section>
+{% endif %}
+
+<section class="detail-grid">
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Metadata</p>
+        <h2>歌曲信息</h2>
+      </div>
+    </div>
+    <dl class="meta">
+      <dt>编号</dt><dd>{{ track.display_code }}</dd>
+      <dt>相对路径</dt><dd>{{ track.relative_path }}</dd>
+      <dt>Hash</dt><dd class="hash-text">{{ track.content_hash }}</dd>
+      <dt>歌名</dt><dd>{{ track.title or "" }}</dd>
+      <dt>作者</dt><dd>{{ track.artist or "" }}</dd>
+      <dt>风格</dt><dd>{{ track.genre or "" }}</dd>
+      <dt>情绪</dt><dd>{{ track.mood or "" }}</dd>
+      <dt>普通用户统计</dt><dd>{{ novice_stats.count }} 人，均分 {{ novice_stats.average or "-" }}，低分 {{ novice_stats.low_count }}</dd>
+    </dl>
+    <audio class="audio-player" controls preload="metadata"><source src="/tracks/{{ track.id }}/audio"></audio>
+  </div>
+
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Operations</p>
+        <h2>状态和问题</h2>
+      </div>
+    </div>
+    <form method="post" action="/admin/tracks/{{ track.id }}/novice-screening" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" {% if not can_trigger_novice_screening %}disabled{% endif %}>触发普通用户初筛</button>
+      {% if not can_trigger_novice_screening %}
+        <p class="subtle">当前歌曲不在普通用户评分阶段，不能触发普通用户初筛。</p>
+      {% else %}
+        <p class="subtle">有效评分人数不足 3 时会继续收集评分；人数足够时会锁定普通用户评分并进入专家池、拒绝或待复核。</p>
+      {% endif %}
+    </form>
+    <hr>
+    <form method="post" action="/admin/tracks/{{ track.id }}/state" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>目标状态
+        <select name="new_status">
+          {% for item in statuses %}
+            <option value="{{ item.value }}" {% if track.status == item.value %}selected{% endif %}>{{ status_label(item.value) }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>覆盖原因
+        <input name="reason" placeholder="必填，至少 5 字" required>
+      </label>
+      <button type="submit">更新状态</button>
+    </form>
+    <hr>
+    <form method="post" action="/admin/tracks/{{ track.id }}/issues" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>问题类型
+        <select name="issue_type">
+          {% for issue in issue_types %}
+            <option value="{{ issue.value }}">{{ issue.value }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>问题备注
+        <input name="comment" placeholder="可选">
+      </label>
+      <button type="submit" class="secondary">添加问题</button>
+    </form>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Ratings</p>
+      <h2>评分明细</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>用户</th>
+          <th>角色</th>
+          <th>状态</th>
+          <th>总分</th>
+          <th>维度 / 备注</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rating in ratings %}
+          <tr>
+            <td>{{ rating.id }}</td>
+            <td>{{ rating.user.username }}</td>
+            <td>{{ role_label(rating.role) }}</td>
+            <td>{{ rating.status }}</td>
+            <td class="metric">{{ rating.total_score }}</td>
+            <td>
+              {% if rating.scores %}
+                <div class="score-list">
+                  {% for score in rating.scores %}
+                    <span>{{ score.dimension_name_snapshot }} {{ score.score }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if rating.comment %}<p class="row-note">{{ rating.comment }}</p>{% endif %}
+            </td>
+            <td class="cell-action">
+              {% if rating.status == "active" %}
+              <form method="post" action="/admin/ratings/{{ rating.id }}/void" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input name="reason" placeholder="作废原因" required>
+                <button type="submit" class="danger small">作废</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="empty-cell">暂无评分记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="detail-grid">
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Issues</p>
+        <h2>问题标记</h2>
+      </div>
+    </div>
+    <ul class="timeline">
+      {% for issue in issues %}
+        <li><strong>{{ issue.issue_type }}</strong><span>{{ issue.comment or "" }}</span><time>{{ issue.created_at }}</time></li>
+      {% else %}
+        <li class="empty-line">暂无问题标记</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Audit</p>
+        <h2>审计日志</h2>
+      </div>
+    </div>
+    <ul class="timeline">
+      {% for audit in audits %}
+        <li><strong>{{ audit.old_status or "-" }} -> {{ audit.new_status }}</strong><span>{{ audit.reason or "" }}</span><time>{{ audit.created_at }}</time></li>
+      {% else %}
+        <li class="empty-line">暂无审计日志</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}
