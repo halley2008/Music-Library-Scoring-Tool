@@ -5,7 +5,11 @@
   <div class="rating-context">
     <p class="eyebrow">Blind MOS Review</p>
     <h1>{% if mode == "modify" %}修改评分{% else %}普通用户评分{% endif %}</h1>
-    <p class="subtle">当前账号已有 {{ rated_count }} 首有效评分。</p>
+    <div class="progress-grid" aria-label="评分进度">
+      <div><span>当前待评总数</span><strong>{{ progress.total }}</strong></div>
+      <div><span>我已评</span><strong>{{ progress.rated }}</strong></div>
+      <div><span>剩余未评</span><strong>{{ progress.remaining }}</strong></div>
+    </div>
     <div class="context-actions">
       <a class="button secondary small" href="/novice/rate">继续评新歌</a>
       <a class="button secondary small" href="/novice/history">我已评过的歌曲</a>

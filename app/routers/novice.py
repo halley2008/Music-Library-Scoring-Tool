@@ -10,7 +10,13 @@ from app.database import get_db
 from app.models import Rating, Track, User
 from app.services.auth import ensure_csrf_token, require_role, validate_csrf
 from app.services.music_tags import tags_for_track
-from app.services.ratings import active_rating_for_user, can_submit_novice_rating, skip_track, submit_novice_rating
+from app.services.ratings import (
+    active_rating_for_user,
+    can_submit_novice_rating,
+    novice_progress,
+    skip_track,
+    submit_novice_rating,
+)
 from app.services.validation import ValidationError
 from app.web import templates
 
@@ -219,6 +225,7 @@ def _rating_context(
         "mode": mode,
         "current_rating": current_rating,
         "rated_count": rated_count or 0,
+        "progress": novice_progress(db, user),
         "csrf_token": ensure_csrf_token(request),
         "error": error,
         "unavailable_reason": unavailable_reason,

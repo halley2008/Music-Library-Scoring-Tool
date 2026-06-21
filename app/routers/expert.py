@@ -11,7 +11,7 @@ from app.models import Rating, Track, User
 from app.services.auth import ensure_csrf_token, require_role, validate_csrf
 from app.services.dimensions import active_dimensions
 from app.services.music_tags import tags_for_track
-from app.services.ratings import expert_active_rating, submit_expert_rating
+from app.services.ratings import expert_active_rating, expert_progress, submit_expert_rating
 from app.services.validation import ValidationError
 from app.web import templates
 
@@ -26,7 +26,10 @@ def expert_tracks(request: Request, user: User = Depends(require_role(UserRole.E
         .where(Track.status.in_([TrackStatus.EXPERT_PENDING.value, TrackStatus.REVIEW_PENDING.value]))
         .order_by(Track.updated_at.desc())
     ).all()
-    return templates.TemplateResponse("expert/tracks.html", {"request": request, "tracks": tracks, "user": user})
+    return templates.TemplateResponse(
+        "expert/tracks.html",
+        {"request": request, "tracks": tracks, "user": user, "progress": expert_progress(db, user)},
+    )
 
 
 @router.get("/tracks/{track_id}")
@@ -48,6 +51,7 @@ def expert_track_detail(
             "dimensions": dimensions,
             "rating": rating,
             "score_values": score_values,
+            "progress": expert_progress(db, user),
             "track_tags": tags_for_track(track),
             "tag_fit_options": list(TagFit),
             "csrf_token": ensure_csrf_token(request),
@@ -100,6 +104,7 @@ async def expert_submit(
                 "dimensions": dimensions,
                 "rating": None,
                 "score_values": {},
+                "progress": expert_progress(db, user),
                 "track_tags": track_tags,
                 "tag_fit_options": list(TagFit),
                 "csrf_token": ensure_csrf_token(request),

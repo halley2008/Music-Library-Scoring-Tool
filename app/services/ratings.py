@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants import DimensionRole, IssueType, RatingRole, RatingStatus, TagFit, TrackStatus
@@ -36,6 +36,13 @@ class RatingStats:
     count: int
     average: float | None
     low_count: int
+
+
+@dataclass(frozen=True)
+class RatingProgress:
+    total: int
+    rated: int
+    remaining: int
 
 
 @dataclass(frozen=True)
@@ -297,6 +304,37 @@ def novice_stats(db: Session, track_id: int) -> RatingStats:
 
 def expert_stats(db: Session, track_id: int) -> RatingStats:
     return rating_stats(db, track_id, RatingRole.EXPERT)
+
+
+def novice_progress(db: Session, user: User) -> RatingProgress:
+    return rating_progress(db, user=user, role=RatingRole.NOVICE, statuses=NOVICE_RATABLE_STATUSES)
+
+
+def expert_progress(db: Session, user: User) -> RatingProgress:
+    return rating_progress(
+        db,
+        user=user,
+        role=RatingRole.EXPERT,
+        statuses={TrackStatus.EXPERT_PENDING.value, TrackStatus.REVIEW_PENDING.value},
+    )
+
+
+def rating_progress(db: Session, *, user: User, role: RatingRole, statuses: set[str]) -> RatingProgress:
+    total = db.scalar(select(func.count(Track.id)).where(Track.status.in_(statuses))) or 0
+    rated = (
+        db.scalar(
+            select(func.count(Rating.id))
+            .join(Track, Track.id == Rating.track_id)
+            .where(
+                Track.status.in_(statuses),
+                Rating.user_id == user.id,
+                Rating.role == role.value,
+                Rating.status == RatingStatus.ACTIVE.value,
+            )
+        )
+        or 0
+    )
+    return RatingProgress(total=total, rated=rated, remaining=max(total - rated, 0))
 
 
 def rating_stats(db: Session, track_id: int, role: RatingRole) -> RatingStats:

@@ -7,6 +7,11 @@
     {% if track %}
       <h1>{{ track.display_code }}</h1>
       <p class="subtle">请基于听感完成多维评分。</p>
+      <div class="progress-grid" aria-label="评分进度">
+        <div><span>当前待评总数</span><strong>{{ progress.total }}</strong></div>
+        <div><span>我已评</span><strong>{{ progress.rated }}</strong></div>
+        <div><span>剩余未评</span><strong>{{ progress.remaining }}</strong></div>
+      </div>
     {% else %}
       <h1>歌曲不存在</h1>
     {% endif %}
