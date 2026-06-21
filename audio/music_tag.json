@@ -1,0 +1,120 @@
+{
+  "Ring01.wav": {
+    "description": "整首音乐听感温馨而治愈，以清脆温润的钢琴与轻盈的木吉他为主轴，伴随轻快温和的打击乐律动，展现出一种松弛、舒适且充满陪伴感的明亮氛围。",
+    "scene_mapping": [
+      {
+        "scene": "生活碎片",
+        "score": 0.9
+      },
+      {
+        "scene": "亲子一刻",
+        "score": 0.8
+      },
+      {
+        "scene": "萌宠分享",
+        "score": 0.8
+      },
+      {
+        "scene": "美味时刻",
+        "score": 0.7
+      },
+      {
+        "scene": "旅行记录",
+        "score": 0.6
+      }
+    ],
+    "emotion": 1.2,
+    "energy": -0.3,
+    "genre": "民谣",
+    "instruments": [
+      "钢琴",
+      "木吉他"
+    ],
+    "emotional_style": "温馨",
+    "texture_style": "acoustic",
+    "dominant_identity": {
+      "has_dominant_identity": false,
+      "type": null,
+      "sub_type": null
+    }
+  },
+  "Ring02.wav": {
+    "description": "整首乐曲听感温馨治愈，节奏松弛且富有平缓的呼吸感，以温暖清脆的木吉他分解和弦为主轴，辅以灵动明亮的小打乐器，营造出一种宁静、陪伴且充满爱意的音乐氛围。",
+    "scene_mapping": [
+      {
+        "scene": "亲子一刻",
+        "score": 0.9
+      },
+      {
+        "scene": "萌宠分享",
+        "score": 0.8
+      },
+      {
+        "scene": "生活碎片",
+        "score": 0.7
+      },
+      {
+        "scene": "自然风景",
+        "score": 0.5
+      },
+      {
+        "scene": "美味时刻",
+        "score": 0.4
+      }
+    ],
+    "emotion": 1.2,
+    "energy": -0.8,
+    "genre": "民谣",
+    "instruments": [
+      "木吉他",
+      "钢片琴"
+    ],
+    "emotional_style": "治愈",
+    "texture_style": "acoustic",
+    "dominant_identity": {
+      "has_dominant_identity": false,
+      "type": null,
+      "sub_type": null
+    }
+  },
+  "test.mp3": {
+    "description": "音乐整体听感轻松明朗，节奏欢快且富有弹性律动，编曲以清脆的木琴与现代合成器弹拨音色交织，融入了轻盈的电子鼓点与拍手声，呈现出充满阳光与活力的现代律动感。",
+    "scene_mapping": [
+      {
+        "scene": "萌宠分享",
+        "score": 0.9
+      },
+      {
+        "scene": "生活碎片",
+        "score": 0.8
+      },
+      {
+        "scene": "亲子一刻",
+        "score": 0.7
+      },
+      {
+        "scene": "美味时刻",
+        "score": 0.6
+      },
+      {
+        "scene": "随性自拍",
+        "score": 0.5
+      }
+    ],
+    "emotion": 1.5,
+    "energy": 0.5,
+    "genre": "电子乐",
+    "instruments": [
+      "木琴",
+      "合成器",
+      "电子鼓"
+    ],
+    "emotional_style": "欢快",
+    "texture_style": "electronic",
+    "dominant_identity": {
+      "has_dominant_identity": false,
+      "type": null,
+      "sub_type": null
+    }
+  }
+}

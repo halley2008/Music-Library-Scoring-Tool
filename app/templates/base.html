@@ -18,7 +18,6 @@
       {% if request.session.get("role") == "admin" %}
         <a href="/admin" class="{% if request.url.path == '/admin' %}active{% endif %}">首页</a>
         <a href="/admin/tracks" class="{% if request.url.path.startswith('/admin/tracks') %}active{% endif %}">歌曲</a>
-        <a href="/admin/import" class="{% if request.url.path.startswith('/admin/import') %}active{% endif %}">元数据</a>
         <a href="/admin/users" class="{% if request.url.path.startswith('/admin/users') %}active{% endif %}">用户</a>
       {% elif request.session.get("role") == "expert" %}
         <a href="/expert/tracks" class="{% if request.url.path.startswith('/expert/tracks') %}active{% endif %}">专家评分池</a>

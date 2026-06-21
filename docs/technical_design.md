@@ -12,7 +12,7 @@
 - SQLAlchemy：数据库 ORM 和查询层。
 - Alembic：数据库迁移。
 - Mutagen：音频元信息解析。
-- OpenPyXL：Excel 导入、导出和模板生成。
+- OpenPyXL：Excel 导出。
 - Passlib bcrypt：专家和管理员密码哈希。
 - PyYAML：读取 `config.yaml`。
 - Pytest：自动化测试。
@@ -73,12 +73,12 @@ flowchart LR
       import_export.py
       audio.py
       backup.py
+      music_tags.py
     routers/
       auth.py
       novice.py
       expert.py
       admin_tracks.py
-      admin_import.py
       admin_users.py
       admin_system.py
       audio.py
@@ -99,7 +99,6 @@ flowchart LR
   scripts/
     init_db.py
     create_admin.py
-    create_metadata_template.py
     clear_test_results.py
   tests/
   config.yaml
@@ -134,7 +133,6 @@ database:
 
 paths:
   audio_library_dir: "D:/music_candidates"
-  metadata_template_path: "D:/music_candidates/metadata_import_template.xlsx"
   backup_dir: "D:/music_rating/backups"
 
 logging:
@@ -158,7 +156,6 @@ database:
 
 paths:
   audio_library_dir: "audio"
-  metadata_template_path: "audio/metadata_import_template.xlsx"
   backup_dir: "data/backups"
 
 logging:
@@ -173,7 +170,7 @@ logging:
 
 - 存放 SQLite 主数据库文件。
 - 当前默认实际文件为 `data/app.db`。
-- 数据库中保存用户、歌曲记录、评分、状态、批次、元数据、审计日志、导入记录、备份记录等结构化数据。
+- 数据库中保存用户、歌曲记录、评分、状态、批次、审计日志、备份记录等结构化数据。
 - SQLite 开启 WAL 后，同目录下可能同时出现 `app.db-wal` 和 `app.db-shm`。
 - 不要在服务运行时手动删除或直接复制这些数据库文件；备份应使用系统提供的备份功能或 SQLite Online Backup API。
 
@@ -186,18 +183,20 @@ logging:
 - 系统不会把音频复制到数据库里，只在数据库保存相对路径、hash 和音频元信息。
 - 部署到正式 Windows 服务器时，建议改成容量更充足的绝对路径，例如 `D:/music_candidates` 或 UNC 路径 `//server/share/music_candidates`。
 
-`paths.metadata_template_path = audio/metadata_import_template.xlsx`
+`audio/music_tag.json`
 
-- 存放元数据导入模板文件。
-- 初始化脚本 `scripts/init_db.py` 会在该路径不存在时生成模板。
-- 模板列包括：`文件相对路径`、`歌名`、`作者`、`风格`、`情绪`。
-- 管理员可从网页下载模板，填好后再上传 CSV/XLSX 导入元数据。
-- 当前默认把模板放在音源目录下，方便曲库扩充时和音频文件放在一起管理。
+- 固定存放在音源目录下，不单独配置路径。
+- JSON 顶层 key 使用音频文件名精确匹配歌曲，例如 `Ring01.wav`。
+- 评分页只读取 `scene_mapping` 和 `emotional_style`。
+- `scene_mapping` 按 `score` 从高到低排序，只展示 `score >= 0.7` 的前 3 个 `scene` 值。
+- `emotional_style` 为非空字符串时展示为情绪标签。
+- JSON 缺失、匹配不到歌曲或解析失败时，不阻止评分；页面不展示标签符合度评分项，解析失败写日志。
+- 使用文件修改时间做内存缓存，JSON 文件变更后自动刷新。
 
 `paths.backup_dir = data/backups`
 
 - 存放管理员手动生成的备份包。
-- 备份包包含数据库一致性备份、配置文件、元数据模板。
+- 备份包包含数据库一致性备份、配置文件、`music_tag.json`。
 - 备份包不包含音频文件，音频文件仍需要按文件服务器或磁盘策略单独备份。
 - 当前默认实际目录为 `data/backups`。
 - 正式部署时建议改到独立备份盘或定期同步目录，例如 `D:/music_rating/backups`。
@@ -205,7 +204,7 @@ logging:
 `logging.file = logs/app.log`
 
 - 存放应用运行日志。
-- 记录启动、请求错误、扫描异常、导入导出异常、播放失败等运行排查信息。
+- 记录启动、请求错误、扫描异常、标签 JSON 解析异常、导出异常、播放失败等运行排查信息。
 - 业务审计仍写入数据库，`logs/app.log` 主要用于定位系统问题。
 - 日志按大小轮转，默认单文件 20MB，保留 10 个历史文件。
 - 当前默认实际目录为 `logs`。
@@ -328,8 +327,6 @@ SQLite 不是独立数据库进程，只是数据库文件。应用通过 SQLAlc
 - `skip_logs`：普通用户跳过记录。
 - `issue_marks`：问题标记。
 - `state_audit_logs`：状态变更审计。
-- `metadata_imports`：元数据导入任务。
-- `metadata_import_rows`：元数据导入逐行结果。
 - `backup_logs`：备份记录。
 
 第一版不单独建 `track_versions` 表。路径相同但 hash 变化的版本关系直接放在 `tracks` 表。
@@ -389,6 +386,16 @@ WHERE status = 'active';
 - 作废后可在业务规则允许时再次产生新的有效评分。
 - 专家修改评分时，旧记录变成 `superseded`，新记录为 `active`。
 
+标签符合度字段：
+
+- `tag_fit`：标签符合度枚举，仅歌曲有可展示标签时填写。
+  - `not_fit`：完全不符合。
+  - `partially_fit`：部分符合。
+  - `very_fit`：非常符合。
+- `tag_fit_comment`：标签符合度备注，最多 200 字。
+
+标签符合度跟随一次评分记录保存。评分被修改时，旧评分变成 `superseded`，新评分保存新的标签符合度；评分被作废时，标签符合度也随该评分一起作废。标签符合度第一版不参与普通用户初筛、专家准入、拒绝或待复核规则。
+
 ## 10. ER 图
 
 ```mermaid
@@ -404,8 +411,6 @@ erDiagram
     TRACKS ||--o{ STATE_AUDIT_LOGS : has
     RATING_DIMENSIONS ||--o{ RATING_SCORES : defines
     RATINGS ||--o{ RATING_SCORES : contains
-    METADATA_IMPORTS ||--o{ METADATA_IMPORT_ROWS : contains
-
     USERS {
       int id
       string username
@@ -471,11 +476,6 @@ POST /admin/tracks/scan
 POST /admin/tracks/{track_id}/state
 POST /admin/ratings/{rating_id}/void
 POST /admin/tracks/{track_id}/issues
-
-GET  /admin/import
-POST /admin/import
-GET  /admin/import/template
-GET  /admin/imports/{import_id}
 
 GET  /admin/users
 POST /admin/users
@@ -554,7 +554,7 @@ CSRF 用于防止其他网站借用用户登录态发起修改操作。
 管理员：
 
 - 可访问管理后台所有页面。
-- 可扫描、导入、导出、备份、管理用户、作废评分、覆盖状态。
+- 可扫描、导出、备份、管理用户、作废评分、覆盖状态。
 - 可单首或批量触发普通用户初筛。
 
 防重复评分：
@@ -585,6 +585,40 @@ GET /tracks/{track_id}/audio
 - 不提供下载按钮。
 
 第一版不做强防下载或音频加密。
+
+### 15.1 音乐标签读取
+
+标签文件固定为：
+
+```text
+audio/music_tag.json
+```
+
+实现放在 `services/music_tags.py`：
+
+- 根据 `settings.paths.audio_library_dir / "music_tag.json"` 定位文件。
+- 使用歌曲 `tracks.relative_path` 的文件名部分做精确匹配。
+- JSON 顶层必须是 object；key 为音频文件名，value 为标签对象。
+- 只读取 `scene_mapping` 和 `emotional_style`。
+- `scene_mapping` 缺失或格式异常时视为没有场景标签。
+- `emotional_style` 为空、`null` 或缺失时不展示情绪标签。
+- 文件不存在、匹配不到或无可展示标签时，评分页不展示标签区域，也不要求填写标签符合度。
+- JSON 解析失败时记录日志，不阻止评分。
+- 使用 mtime 缓存 JSON 内容，文件修改后自动刷新。
+
+`scene_mapping` 展示规则：
+
+- 按 `score` 从高到低排序。
+- 仅保留 `score >= 0.7`。
+- 最多展示前 3 个 `scene`。
+- 页面和导出均只展示 `scene` 文本，不展示分数。
+
+有可展示标签时：
+
+- 普通用户评分页和专家评分页都在播放器上方展示标签。
+- 普通用户和专家都必须填写标签符合度。
+- 标签符合度选项为：完全不符合、部分符合、非常符合。
+- 标签符合度备注最多 200 字，和 MOS 备注/专家主观评价分开保存。
 
 ## 16. 播放时长统计
 
@@ -728,30 +762,23 @@ stateDiagram-v2
 
 如果后续扫描超过 1 到 2 分钟，再改成后台任务。
 
-## 21. 元数据导入与导出
+## 21. 标签与导出
 
-导入：
+标签：
 
-- 支持 `.csv` 和 `.xlsx`。
-- CSV 使用 Python 标准库 `csv`，优先支持 `utf-8-sig`。
-- Excel 使用 OpenPyXL。
-- 必填列：`文件相对路径`。
-- 可选列：`歌名`、`作者`、`风格`、`情绪`。
-- 空字段不覆盖已有值。
-- `__CLEAR__` 表示清空字段。
-- 逐行记录成功或失败原因。
-- 一行失败不回滚全部导入。
-
-导入模板：
-
-- 使用 OpenPyXL 生成。
-- 默认放在音源目录。
+- 第一版不提供 Excel/CSV 元数据模板导入。
+- `metadata_import_template.xlsx` 不再使用。
+- 歌曲标签直接从音源目录下的 `music_tag.json` 读取。
+- 管理员页面不提供标签导入入口；更新 `music_tag.json` 后，系统通过 mtime 缓存自动读取新内容。
 
 导出：
 
 - 支持 CSV 和 Excel。
 - 同步生成下载。
-- 导出当前筛选结果或默认准入列表。
+- 直接访问 `/admin/export/tracks.csv` 或 `/admin/export/tracks.xlsx` 时，默认导出准入列表。
+- 管理员歌曲列表页点击导出时携带 `scope=filtered`、`status` 和 `keyword`，导出当前筛选结果。
+- 当列表页状态筛选为空时，导出全部当前匹配歌曲，不回退为准入列表。
+- 导出字段包含当前展示场景标签、当前展示情绪标签、普通用户标签符合度三档统计、专家标签符合度和专家标签符合度备注。
 
 ## 22. 列表、筛选与分页
 
@@ -828,7 +855,7 @@ SQLite 开启 WAL 后会产生：
 
 - 数据库备份。
 - 配置文件。
-- 元数据模板。
+- `music_tag.json`。
 
 不包含音频文件。
 
@@ -845,7 +872,7 @@ SQLite 开启 WAL 后会产生：
 
 ### 24.1 内网交付与测试结果清理
 
-交付到内网时，建议交付源代码、配置、文档、模板和必要音源：
+交付到内网时，建议交付源代码、配置、文档和必要音源：
 
 - `app/`
 - `scripts/`
@@ -870,7 +897,7 @@ SQLite 开启 WAL 后会产生：
 `data/app.db` 是否交付取决于目标：
 
 - 如果内网要从空库开始，不交付 `data/app.db`，在内网运行 `python scripts\init_db.py` 和 `python scripts\create_admin.py` 初始化。
-- 如果内网要保留当前已扫描歌曲、用户和元数据，则先关闭应用，再清理测试评分结果，最后只交付清理后的 `data/app.db`，不要交付 `app.db-wal` 和 `app.db-shm`。
+- 如果内网要保留当前已扫描歌曲和用户，则先关闭应用，再清理测试评分结果，最后只交付清理后的 `data/app.db`，不要交付 `app.db-wal` 和 `app.db-shm`。
 
 清理测试评分结果使用：
 
@@ -895,7 +922,6 @@ SQLite 开启 WAL 后会产生：
 - 批次。
 - 扫描记录。
 - 重复文件记录。
-- 元数据导入记录。
 - 评分维度配置。
 - 音频文件。
 
@@ -903,10 +929,9 @@ SQLite 开启 WAL 后会产生：
 
 提供脚本：
 
-- `scripts/init_db.py`：执行 Alembic 迁移、初始化评分维度、生成元数据导入模板。
+- `scripts/init_db.py`：创建数据库表、补齐运行期新增字段、初始化评分维度、创建音源目录。
 - `scripts/create_admin.py`：创建第一个管理员账号和密码。
-- `scripts/create_metadata_template.py`：重新生成导入模板。
-- `scripts/clear_test_results.py`：清空测试评分、跳过、问题标记和状态结果，同时保留用户、歌曲、批次和元数据。
+- `scripts/clear_test_results.py`：清空测试评分、跳过、问题标记和状态结果，同时保留用户、歌曲和批次。
 
 应用启动时只检查必要配置和数据库可用，不自动创建管理员。
 
@@ -924,11 +949,9 @@ SQLite 开启 WAL 后会产生：
 - HTMX 请求返回局部错误片段。
 - 音频文件缺失返回 404，并记录播放失败日志。
 
-扫描和导入：
+扫描：
 
 - 单个文件失败不终止整体扫描。
-- 导入逐行记录结果。
-- 一行失败不回滚全部导入。
 
 ## 27. 测试策略
 
@@ -941,14 +964,16 @@ SQLite 开启 WAL 后会产生：
 - 状态流转。
 - 评分作废后重算。
 - 0.1 分校验。
-- 元数据导入字段覆盖规则。
+- `music_tag.json` 文件名精确匹配、top3 和阈值过滤。
+- 标签符合度必填校验。
+- 导出中的标签和标签符合度统计。
 - 路径规范化和路径穿越防护。
 
 集成测试覆盖：
 
 - 普通用户登录、派歌、评分提交。
 - 专家登录、评分提交。
-- 管理员扫描、导入、导出。
+- 管理员扫描、导出。
 - 音频 Range 请求。
 
 测试使用临时 SQLite 数据库和临时音源目录。
@@ -960,9 +985,13 @@ SQLite 开启 WAL 后会产生：
 - Windows 服务器可通过 `run.bat` 启动。
 - 内网 Windows 浏览器可访问 `http://服务器IP:8000`。
 - 管理员可创建专家账号。
-- 普通用户只输入用户名可登录。
+- 普通用户使用工号可登录。
 - 管理员可扫描音源目录。
 - 只入库 mp3 和 wav。
+- `audio/music_tag.json` 可按音频文件名精确匹配歌曲标签。
+- 普通用户和专家评分页在播放器上方展示场景标签 top3 和情绪标签。
+- 有可展示标签时，普通用户和专家必须填写标签符合度。
+- 标签符合度备注和 MOS 备注/专家主观评价分开保存。
 - 普通用户可在管理员触发初筛前，对仍处于普通用户阶段的已评分歌曲修改评分。
 - 普通用户修改评分时只有最新 active 评分计入统计，旧评分保留为 `superseded`。
 - 普通用户不需要满足播放时长即可提交评分。
@@ -973,8 +1002,8 @@ SQLite 开启 WAL 后会产生：
 - 普通用户初筛规则在管理员触发后正确进入专家池、拒绝、待复核或继续普通用户评分。
 - 专家可提交 7 个维度评分。
 - 专家总均分自动决定准入、拒绝或待复核。
+- 标签符合度不参与普通用户初筛和专家准入判断。
 - 管理员可作废评分并触发状态重算。
-- 管理员可导入 CSV/XLSX 元数据。
 - 管理员可导出 CSV/XLSX。
 - 音频播放支持拖动进度条。
 - `/health` 返回服务和数据库状态。
@@ -1001,12 +1030,12 @@ SQLite 开启 WAL 后会产生：
 第一版 UI 按内网运营工具设计，采用浅色工作台风格：
 
 - 登录页按普通用户和专家/管理员分区。
-- 普通用户评分页只展示播放器、盲评编号、MOS 评分、MOS 评分描述、备注和跳过原因。
+- 普通用户评分页只展示播放器、盲评编号、模型标签、MOS 评分、MOS 评分描述、标签符合度、备注和跳过原因。
 - 普通用户已评分页只展示歌曲编号、自己的当前有效评分、评分时间和重评入口。
-- 专家评分池和专家评分详情保持盲评，不展示歌名、作者、风格、情绪、路径和普通用户统计。
+- 专家评分池和专家评分详情保持盲评，不展示歌名、作者、风格、路径和普通用户统计；专家详情展示模型场景标签和情绪标签。
 - 管理员首页展示状态概览、音源目录、扫描摘要、扫描入口和备份入口。
 - 管理员歌曲列表展示歌名、状态、普通用户打分人数、普通用户平均分、专家打分人数、专家平均分、播放按钮和详细入口。
-- 管理员歌曲详情展示元数据、状态覆盖、问题标记、评分明细、问题日志和审计日志。
+- 管理员歌曲详情展示模型标签、状态覆盖、问题标记、评分明细、标签符合度、问题日志和审计日志。
 
 前端实现仍使用 Jinja2 模板、原生 CSS 和少量原生 JavaScript，不引入前端构建链路。静态资源通过 `settings.app.version` 作为缓存版本号。
 

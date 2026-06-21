@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import ROOT_DIR, settings
 from app.database import engine
 from app.models import BackupLog, User
+from app.services.music_tags import music_tag_path
 
 
 def create_backup(db: Session, operator: User) -> Path:
@@ -21,7 +22,7 @@ def create_backup(db: Session, operator: User) -> Path:
     db_backup = backup_dir / "app.db"
     _backup_sqlite_database(db_backup)
     _copy_if_exists(ROOT_DIR / "config.yaml", backup_dir / "config.yaml")
-    _copy_if_exists(settings.paths.metadata_template_path, backup_dir / settings.paths.metadata_template_path.name)
+    _copy_if_exists(music_tag_path(), backup_dir / "music_tag.json")
 
     zip_path = settings.paths.backup_dir / f"music_rating_backup_{timestamp}.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:

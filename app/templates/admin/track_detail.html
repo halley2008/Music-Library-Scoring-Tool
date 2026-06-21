@@ -33,12 +33,28 @@
       <dt>编号</dt><dd>{{ track.display_code }}</dd>
       <dt>相对路径</dt><dd>{{ track.relative_path }}</dd>
       <dt>Hash</dt><dd class="hash-text">{{ track.content_hash }}</dd>
-      <dt>歌名</dt><dd>{{ track.title or "" }}</dd>
-      <dt>作者</dt><dd>{{ track.artist or "" }}</dd>
-      <dt>风格</dt><dd>{{ track.genre or "" }}</dd>
-      <dt>情绪</dt><dd>{{ track.mood or "" }}</dd>
       <dt>普通用户统计</dt><dd>{{ novice_stats.count }} 人，均分 {{ novice_stats.average or "-" }}，低分 {{ novice_stats.low_count }}</dd>
     </dl>
+    {% if track_tags.has_tags %}
+      <div class="tag-panel" aria-label="模型标签">
+        {% if track_tags.scenes %}
+          <div>
+            <span class="tag-label">场景</span>
+            <div class="tag-list">
+              {% for scene in track_tags.scenes %}
+                <span>{{ scene }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+        {% if track_tags.emotional_style %}
+          <div>
+            <span class="tag-label">情绪</span>
+            <div class="tag-list"><span>{{ track_tags.emotional_style }}</span></div>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
     <audio class="audio-player" controls preload="metadata"><source src="/tracks/{{ track.id }}/audio"></audio>
   </div>
 
@@ -128,6 +144,10 @@
                 </div>
               {% endif %}
               {% if rating.comment %}<p class="row-note">{{ rating.comment }}</p>{% endif %}
+              {% if rating.tag_fit %}
+                <p class="row-note"><strong>标签符合度：</strong>{{ tag_fit_label(rating.tag_fit) }}</p>
+              {% endif %}
+              {% if rating.tag_fit_comment %}<p class="row-note">{{ rating.tag_fit_comment }}</p>{% endif %}
             </td>
             <td class="cell-action">
               {% if rating.status == "active" %}

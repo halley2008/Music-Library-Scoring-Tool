@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
-from app.constants import IssueType, TRACK_STATUS_LABELS
+from app.constants import IssueType, TAG_FIT_LABELS, TRACK_STATUS_LABELS
 
 
 STATUS_CLASS_MAP = {
@@ -39,5 +39,6 @@ templates = Templates(directory="app/templates")
 templates.env.globals["status_label"] = lambda status: TRACK_STATUS_LABELS.get(status, status)
 templates.env.globals["status_class"] = lambda status: STATUS_CLASS_MAP.get(status, "neutral")
 templates.env.globals["role_label"] = lambda role: ROLE_LABELS.get(role, role)
+templates.env.globals["tag_fit_label"] = lambda tag_fit: TAG_FIT_LABELS.get(tag_fit, tag_fit or "-")
 templates.env.globals["issue_types"] = list(IssueType)
 templates.env.globals["static_version"] = settings.app.version

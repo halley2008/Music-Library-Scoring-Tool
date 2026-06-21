@@ -5,10 +5,11 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.constants import RatingRole, RatingStatus, TrackStatus, UserRole
+from app.constants import RatingRole, RatingStatus, TagFit, TrackStatus, UserRole
 from app.database import get_db
 from app.models import Rating, Track, User
 from app.services.auth import ensure_csrf_token, require_role, validate_csrf
+from app.services.music_tags import tags_for_track
 from app.services.ratings import active_rating_for_user, can_submit_novice_rating, skip_track, submit_novice_rating
 from app.services.validation import ValidationError
 from app.web import templates
@@ -123,6 +124,8 @@ def submit_rating(
     track_id: int = Form(...),
     score: str = Form(...),
     comment: str | None = Form(None),
+    tag_fit: str | None = Form(None),
+    tag_fit_comment: str | None = Form(None),
     played_seconds: float = Form(0),
     max_position_seconds: float = Form(0),
     submit_elapsed_seconds: float = Form(0),
@@ -132,6 +135,8 @@ def submit_rating(
     db: Session = Depends(get_db),
 ):
     validate_csrf(request, csrf_token)
+    track = db.get(Track, track_id)
+    track_tags = tags_for_track(track)
     try:
         submit_novice_rating(
             db,
@@ -142,12 +147,14 @@ def submit_rating(
             played_seconds=played_seconds,
             max_position_seconds=max_position_seconds,
             submit_elapsed_seconds=submit_elapsed_seconds,
+            tag_fit=tag_fit,
+            tag_fit_comment=tag_fit_comment,
+            tags_required=track_tags.has_tags,
         )
         db.commit()
         return RedirectResponse(_safe_return_to(return_to), status_code=303)
     except ValidationError as exc:
         db.rollback()
-        track = db.get(Track, track_id)
         current_rating = active_rating_for_user(db, track_id, user.id, RatingRole.NOVICE) if track else None
         mode = "modify" if return_to == "/novice/history" else "new"
         return templates.TemplateResponse(
@@ -217,6 +224,8 @@ def _rating_context(
         "unavailable_reason": unavailable_reason,
         "return_to": return_to,
         "score_guide": MOS_SCORE_GUIDE,
+        "tag_fit_options": list(TagFit),
+        "track_tags": tags_for_track(track),
         "can_rate": can_submit_novice_rating(track) and not unavailable_reason,
     }
 

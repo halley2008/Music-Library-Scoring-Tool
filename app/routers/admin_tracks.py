@@ -11,6 +11,7 @@ from app.constants import IssueType, RatingStatus, TrackStatus, UserRole
 from app.database import get_db
 from app.models import IssueMark, Rating, StateAuditLog, Track, User
 from app.services.auth import ensure_csrf_token, require_role, validate_csrf
+from app.services.music_tags import tags_for_track
 from app.services.ratings import (
     NOVICE_RATABLE_STATUSES,
     expert_stats,
@@ -92,6 +93,7 @@ def track_detail(
         {
             "request": request,
             "track": track,
+            "track_tags": tags_for_track(track),
             "ratings": ratings,
             "issues": issues,
             "audits": audits,

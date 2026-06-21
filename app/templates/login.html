@@ -14,12 +14,12 @@
     <div class="panel-heading">
       <div>
         <p class="eyebrow">普通用户</p>
-        <h2>仅输入用户名</h2>
+        <h2>请使用工号登录，如 z00123456</h2>
       </div>
     </div>
     <form method="post" action="/login/novice" class="form">
       <label>用户名
-        <input name="username" required autocomplete="username" placeholder="例如 zhangsan">
+        <input name="username" required autocomplete="username" placeholder="例如 z00123456">
       </label>
       <button type="submit">开始评分</button>
     </form>
@@ -29,7 +29,7 @@
     <div class="panel-heading">
       <div>
         <p class="eyebrow">专家 / 管理员</p>
-        <h2>账号密码登录</h2>
+        <h2>该类型账号密码请联系 y00580486 手动添加</h2>
       </div>
     </div>
     {% if error %}<p class="notice error">{{ error }}</p>{% endif %}

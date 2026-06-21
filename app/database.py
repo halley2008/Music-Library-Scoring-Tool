@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import ROOT_DIR, settings
@@ -54,6 +54,24 @@ def create_database() -> None:
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_runtime_columns()
+
+
+def _ensure_runtime_columns() -> None:
+    inspector = inspect(engine)
+    if not inspector.has_table("ratings"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("ratings")}
+    statements = []
+    if "tag_fit" not in columns:
+        statements.append("ALTER TABLE ratings ADD COLUMN tag_fit VARCHAR(30)")
+    if "tag_fit_comment" not in columns:
+        statements.append("ALTER TABLE ratings ADD COLUMN tag_fit_comment TEXT")
+    if not statements:
+        return
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
 
 
 def check_database() -> bool:

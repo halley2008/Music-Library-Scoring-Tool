@@ -25,7 +25,6 @@ class DatabaseConfig:
 @dataclass(frozen=True)
 class PathsConfig:
     audio_library_dir: Path
-    metadata_template_path: Path
     backup_dir: Path
 
 
@@ -62,11 +61,6 @@ def load_settings(config_path: Path | None = None) -> Settings:
     raw = _read_yaml(path)
 
     audio_dir = _path(raw, "paths.audio_library_dir", ROOT_DIR / "audio")
-    metadata_template = _path(
-        raw,
-        "paths.metadata_template_path",
-        audio_dir / "metadata_import_template.xlsx",
-    )
     backup_dir = _path(raw, "paths.backup_dir", ROOT_DIR / "data" / "backups")
     log_file = _path(raw, "logging.file", ROOT_DIR / "logs" / "app.log")
 
@@ -80,7 +74,6 @@ def load_settings(config_path: Path | None = None) -> Settings:
         ),
         paths=PathsConfig(
             audio_library_dir=audio_dir,
-            metadata_template_path=metadata_template,
             backup_dir=backup_dir,
         ),
         logging=LoggingConfig(

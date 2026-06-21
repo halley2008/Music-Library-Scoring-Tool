@@ -30,6 +30,12 @@ class RatingRole(StrEnum):
     EXPERT = "expert"
 
 
+class TagFit(StrEnum):
+    NOT_FIT = "not_fit"
+    PARTIALLY_FIT = "partially_fit"
+    VERY_FIT = "very_fit"
+
+
 class DimensionRole(StrEnum):
     NOVICE = "novice"
     EXPERT = "expert"
@@ -68,3 +74,9 @@ TRACK_STATUS_LABELS = {
 }
 
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav"}
+
+TAG_FIT_LABELS = {
+    TagFit.NOT_FIT: "完全不符合",
+    TagFit.PARTIALLY_FIT: "部分符合",
+    TagFit.VERY_FIT: "非常符合",
+}

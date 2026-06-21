@@ -6,7 +6,7 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.constants import DimensionRole, IssueType, RatingRole, RatingStatus, TrackStatus
+from app.constants import DimensionRole, IssueType, RatingRole, RatingStatus, TagFit, TrackStatus
 from app.models import IssueMark, Rating, RatingScore, SkipLog, Track, User
 from app.services.dimensions import active_dimensions
 from app.services.scoring import active_scores_for_role, decide_expert_status, decide_novice_status
@@ -93,6 +93,9 @@ def submit_novice_rating(
     played_seconds: float,
     max_position_seconds: float,
     submit_elapsed_seconds: float,
+    tag_fit: str | None = None,
+    tag_fit_comment: str | None = None,
+    tags_required: bool = False,
 ) -> Rating:
     track = _require_track(db, track_id)
     if track.status not in NOVICE_RATABLE_STATUSES:
@@ -101,6 +104,7 @@ def submit_novice_rating(
     active_rating = active_rating_for_user(db, track_id, user.id, RatingRole.NOVICE)
     score = parse_score(score_value)
     comment = validate_length(comment, 200, "备注")
+    tag_fit, tag_fit_comment = _validate_tag_fit(tag_fit, tag_fit_comment, tags_required=tags_required)
     dimensions = active_dimensions(db, DimensionRole.NOVICE)
     if not dimensions:
         raise ValidationError("缺少普通用户评分维度")
@@ -118,6 +122,8 @@ def submit_novice_rating(
         played_seconds=played_seconds,
         max_position_seconds=max_position_seconds,
         submit_elapsed_seconds=submit_elapsed_seconds,
+        tag_fit=tag_fit,
+        tag_fit_comment=tag_fit_comment,
     )
     db.add(rating)
     db.flush()
@@ -142,11 +148,15 @@ def submit_expert_rating(
     track_id: int,
     scores_by_dimension: dict[int, str],
     comment: str | None,
+    tag_fit: str | None = None,
+    tag_fit_comment: str | None = None,
+    tags_required: bool = False,
 ) -> Rating:
     track = _require_track(db, track_id)
     if track.status not in {TrackStatus.EXPERT_PENDING.value, TrackStatus.REVIEW_PENDING.value}:
         raise ValidationError("当前歌曲状态不允许专家评分")
     comment = validate_length(comment, 500, "专家主观评价", min_length=10)
+    tag_fit, tag_fit_comment = _validate_tag_fit(tag_fit, tag_fit_comment, tags_required=tags_required)
     dimensions = active_dimensions(db, DimensionRole.EXPERT)
     if not dimensions:
         raise ValidationError("缺少专家评分维度")
@@ -172,6 +182,8 @@ def submit_expert_rating(
         status=RatingStatus.ACTIVE.value,
         total_score=total_score,
         comment=comment,
+        tag_fit=tag_fit,
+        tag_fit_comment=tag_fit_comment,
     )
     db.add(rating)
     db.flush()
@@ -295,7 +307,7 @@ def rating_stats(db: Session, track_id: int, role: RatingRole) -> RatingStats:
 
 
 def expert_active_rating(db: Session, track_id: int, user_id: int | None = None) -> Rating | None:
-    query = select(Rating).where(
+    query = select(Rating).options(selectinload(Rating.scores)).where(
         Rating.track_id == track_id,
         Rating.role == RatingRole.EXPERT.value,
         Rating.status == RatingStatus.ACTIVE.value,
@@ -316,8 +328,32 @@ def active_rating_for_user(db: Session, track_id: int, user_id: int, role: Ratin
     )
 
 
+def tag_fit_stats(db: Session, track_id: int, role: RatingRole = RatingRole.NOVICE) -> dict[str, int]:
+    counts = {item.value: 0 for item in TagFit}
+    ratings = db.scalars(
+        select(Rating).where(
+            Rating.track_id == track_id,
+            Rating.role == role.value,
+            Rating.status == RatingStatus.ACTIVE.value,
+        )
+    ).all()
+    for rating in ratings:
+        if rating.tag_fit in counts:
+            counts[rating.tag_fit] += 1
+    return counts
+
+
 def can_submit_novice_rating(track: Track | None) -> bool:
     return bool(track and track.status in NOVICE_RATABLE_STATUSES)
+
+
+def _validate_tag_fit(tag_fit: str | None, comment: str | None, *, tags_required: bool) -> tuple[str | None, str | None]:
+    comment = validate_length(comment, 200, "标签符合度备注")
+    if not tags_required:
+        return None, None
+    if tag_fit not in {item.value for item in TagFit}:
+        raise ValidationError("请选择标签符合度")
+    return tag_fit, comment
 
 
 def _require_track(db: Session, track_id: int) -> Track:

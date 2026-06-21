@@ -7,7 +7,6 @@ database:
 
 paths:
   audio_library_dir: "audio"
-  metadata_template_path: "audio/metadata_import_template.xlsx"
   backup_dir: "data/backups"
 
 logging:
@@ -20,4 +19,4 @@ security:
   session_days: 7
 
 app:
-  version: "0.1.4"
+  version: "0.1.5"

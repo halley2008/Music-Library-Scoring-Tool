@@ -170,6 +170,8 @@ class Rating(TimestampMixin, Base):
     played_seconds: Mapped[float | None] = mapped_column(Numeric(10, 2))
     max_position_seconds: Mapped[float | None] = mapped_column(Numeric(10, 2))
     submit_elapsed_seconds: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    tag_fit: Mapped[str | None] = mapped_column(String(30))
+    tag_fit_comment: Mapped[str | None] = mapped_column(Text)
     void_reason: Mapped[str | None] = mapped_column(Text)
     superseded_by_rating_id: Mapped[int | None] = mapped_column(ForeignKey("ratings.id"))
 

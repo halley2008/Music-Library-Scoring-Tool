@@ -9,11 +9,12 @@ from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.constants import RatingRole, TAG_FIT_LABELS, TagFit
 from app.models import MetadataImport, MetadataImportRow, Rating, RatingScore, Track, User
-from app.services.ratings import expert_active_rating, novice_stats
+from app.services.music_tags import tags_for_track, visible_scene_text
+from app.services.ratings import expert_active_rating, novice_stats, tag_fit_stats
 
 
-TEMPLATE_HEADERS = ["文件相对路径", "歌名", "作者", "风格", "情绪"]
 CLEAR_VALUE = "__CLEAR__"
 
 
@@ -22,19 +23,6 @@ class ImportResult:
     import_id: int
     success_count: int
     failed_count: int
-
-
-def create_metadata_template_bytes() -> bytes:
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "metadata"
-    sheet.append(TEMPLATE_HEADERS)
-    for column in sheet.iter_cols(min_row=1, max_row=1):
-        for cell in column:
-            cell.style = "Headline 3"
-    buffer = io.BytesIO()
-    workbook.save(buffer)
-    return buffer.getvalue()
 
 
 def import_metadata(
@@ -164,16 +152,19 @@ def _export_headers(db: Session) -> list[str]:
     return [
         "歌曲内部 ID",
         "文件相对路径",
-        "歌名",
-        "作者",
-        "风格",
-        "情绪",
+        "当前展示场景标签",
+        "当前展示情绪标签",
         "普通用户评分人数",
         "普通用户平均 MOS",
         "低分数量",
+        "普通用户标签完全不符合数量",
+        "普通用户标签部分符合数量",
+        "普通用户标签非常符合数量",
         "专家总均分",
         *expert_dimensions,
         "专家主观评价",
+        "专家标签符合度",
+        "专家标签符合度备注",
         "最终状态",
         "准入时间",
         "管理员覆盖原因",
@@ -187,20 +178,25 @@ def _export_rows(db: Session, tracks: list[Track]) -> list[list[object]]:
         stats = novice_stats(db, track.id)
         expert = expert_active_rating(db, track.id)
         expert_score_map = _expert_score_map(expert)
+        track_tags = tags_for_track(track)
+        novice_tag_stats = tag_fit_stats(db, track.id, RatingRole.NOVICE)
         rows.append(
             [
                 track.id,
                 track.relative_path,
-                track.title or "",
-                track.artist or "",
-                track.genre or "",
-                track.mood or "",
+                visible_scene_text(track_tags),
+                track_tags.emotional_style or "",
                 stats.count,
                 stats.average or "",
                 stats.low_count,
+                novice_tag_stats[TagFit.NOT_FIT.value],
+                novice_tag_stats[TagFit.PARTIALLY_FIT.value],
+                novice_tag_stats[TagFit.VERY_FIT.value],
                 float(expert.total_score) if expert and expert.total_score is not None else "",
                 *[expert_score_map.get(name, "") for name in dimension_names],
                 expert.comment if expert and expert.comment else "",
+                TAG_FIT_LABELS.get(expert.tag_fit, expert.tag_fit or "") if expert else "",
+                expert.tag_fit_comment if expert and expert.tag_fit_comment else "",
                 track.status,
                 track.approved_at.isoformat(sep=" ", timespec="seconds") if track.approved_at else "",
                 "",

@@ -12,7 +12,6 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import settings
 from app.database import SessionLocal, check_database, create_database
 from app.routers import (
-    admin_import,
     admin_system,
     admin_tracks,
     admin_users,
@@ -44,7 +43,6 @@ def create_app() -> FastAPI:
     app.include_router(audio.router)
     app.include_router(admin_system.router)
     app.include_router(admin_tracks.router)
-    app.include_router(admin_import.router)
     app.include_router(admin_users.router)
     app.include_router(export.router)
     app.include_router(health.router)
