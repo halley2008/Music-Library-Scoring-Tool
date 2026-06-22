@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}专家评分池{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Expert Queue</p>
+    <h1>专家评分池</h1>
+    <p class="subtle">仅展示盲评编号和当前状态，不展示普通用户统计。</p>
+  </div>
+</section>
+
+<section class="progress-grid wide" aria-label="评分进度">
+  <div><span>当前待评总数</span><strong>{{ progress.total }}</strong></div>
+  <div><span>我已评</span><strong>{{ progress.rated }}</strong></div>
+  <div><span>剩余未评</span><strong>{{ progress.remaining }}</strong></div>
+</section>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th>
+          <th>状态</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for track in tracks %}
+          <tr>
+            <td><span class="track-code compact">{{ track.display_code }}</span></td>
+            <td><span class="status-badge {{ status_class(track.status) }}">{{ status_label(track.status) }}</span></td>
+            <td class="cell-action"><a class="button small" href="/expert/tracks/{{ track.id }}">评分</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="empty-cell">暂无待专家评分歌曲</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

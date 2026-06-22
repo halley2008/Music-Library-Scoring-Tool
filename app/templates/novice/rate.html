@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == "modify" %}修改评分{% else %}普通用户评分{% endif %}{% endblock %}
+{% block content %}
+<section class="rating-shell">
+  <div class="rating-context">
+    <p class="eyebrow">Blind MOS Review</p>
+    <h1>{% if mode == "modify" %}修改评分{% else %}普通用户评分{% endif %}</h1>
+    <div class="progress-grid" aria-label="评分进度">
+      <div><span>当前待评总数</span><strong>{{ progress.total }}</strong></div>
+      <div><span>我已评</span><strong>{{ progress.rated }}</strong></div>
+      <div><span>剩余未评</span><strong>{{ progress.remaining }}</strong></div>
+    </div>
+    <div class="context-actions">
+      <a class="button secondary small" href="/novice/rate">继续评新歌</a>
+      <a class="button secondary small" href="/novice/history">我已评过的歌曲</a>
+    </div>
+  </div>
+
+  <section class="panel rating-card">
+    {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+    {% if unavailable_reason %}<p class="notice warning">{{ unavailable_reason }}</p>{% endif %}
+    {% if not track %}
+      <div class="empty-state">
+        <h2>当前没有待评分歌曲</h2>
+        <p>请稍后刷新，或联系管理员扫描新的音源目录。</p>
+      </div>
+    {% else %}
+      <div class="track-identity">
+        <span class="track-code">{{ track.display_code }}</span>
+        <span class="muted">{% if mode == "modify" %}修改评分{% else %}盲评任务{% endif %}</span>
+      </div>
+      {% if current_rating %}
+        <p class="notice neutral">当前有效评分：{{ current_rating.total_score }}。重新提交后，旧评分会保留为历史记录，但不再计入统计。</p>
+      {% endif %}
+      {% if track_tags.has_tags %}
+        <div class="tag-panel" aria-label="模型标签">
+          {% if track_tags.scenes %}
+            <div>
+              <span class="tag-label">场景</span>
+              <div class="tag-list">
+                {% for scene in track_tags.scenes %}
+                  <span>{{ scene }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          {% if track_tags.emotional_style %}
+            <div>
+              <span class="tag-label">情绪</span>
+              <div class="tag-list"><span>{{ track_tags.emotional_style }}</span></div>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+      <audio class="audio-player" controls preload="metadata" data-track-duration="{{ track.duration_seconds or 0 }}">
+        <source src="/tracks/{{ track.id }}/audio" type="audio/{{ track.format }}">
+      </audio>
+      <div class="score-guide" aria-label="MOS 评分说明">
+        {% for label, description in score_guide %}
+          <div>
+            <strong>{{ label }}</strong>
+            <span>{{ description }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="subtle score-hint">可在整数分之间用 0.1 分微调。</p>
+      {% if can_rate %}
+        <form method="post" action="/novice/ratings" class="form rating-form" data-play-tracking>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="track_id" value="{{ track.id }}">
+          <input type="hidden" name="return_to" value="{{ return_to }}">
+          <input type="hidden" name="played_seconds" value="0">
+          <input type="hidden" name="max_position_seconds" value="0">
+          <input type="hidden" name="submit_elapsed_seconds" value="0">
+          <label>MOS 分
+            <div class="score-control">
+              <input type="range" min="1" max="5" step="0.1" value="{{ current_rating.total_score if current_rating else '1.0' }}" data-score-range>
+              <input type="number" name="score" min="1" max="5" step="0.1" value="{{ current_rating.total_score if current_rating else '1.0' }}" required data-score-number>
+            </div>
+          </label>
+          {% if track_tags.has_tags %}
+            <fieldset class="choice-group">
+              <legend>你觉得这些标签是否符合这首歌</legend>
+              <div class="choice-row">
+                {% for option in tag_fit_options %}
+                  <label class="choice-item">
+                    <input type="radio" name="tag_fit" value="{{ option.value }}" required {% if current_rating and current_rating.tag_fit == option.value %}checked{% endif %}>
+                    <span>{{ tag_fit_label(option.value) }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+              <p class="subtle">如果选择“部分符合”，建议说明哪些标签不符合。</p>
+            </fieldset>
+            <label>标签符合度备注
+              <textarea name="tag_fit_comment" maxlength="200" placeholder="可选，最多 200 字">{{ current_rating.tag_fit_comment if current_rating and current_rating.tag_fit_comment else "" }}</textarea>
+            </label>
+          {% endif %}
+          <label>备注
+            <textarea name="comment" maxlength="200" placeholder="可选，最多 200 字">{{ current_rating.comment if current_rating and current_rating.comment else "" }}</textarea>
+          </label>
+          <div class="action-row">
+            <button type="submit">{% if mode == "modify" %}提交修改{% else %}提交评分{% endif %}</button>
+          </div>
+        </form>
+        {% if mode != "modify" %}
+          <form method="post" action="/novice/skips" class="form skip-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="track_id" value="{{ track.id }}">
+            <label>跳过原因
+              <select name="issue_type" required>
+                {% for issue in issue_types %}
+                  <option value="{{ issue.value }}">{{ issue.value }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>补充备注
+              <input name="comment" maxlength="200" placeholder="可选，最多 200 字">
+            </label>
+            <button type="submit" class="secondary">跳过</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

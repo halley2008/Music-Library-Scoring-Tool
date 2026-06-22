@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}我已评过的歌曲{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">My Ratings</p>
+    <h1>我已评过的歌曲</h1>
+    <p class="subtle">这里只展示你的当前有效评分。管理员触发初筛前，仍在普通用户阶段的歌曲可以修改评分。</p>
+  </div>
+  <a class="button secondary" href="/novice/rate">继续评新歌</a>
+</section>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>歌曲编号</th>
+          <th>我的当前评分</th>
+          <th>评分时间</th>
+          <th>是否可修改</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><span class="track-code compact">{{ row.track.display_code }}</span></td>
+            <td class="metric">{{ row.rating.total_score }}</td>
+            <td class="muted">{{ row.rating.created_at }}</td>
+            <td>
+              {% if row.can_modify %}
+                <span class="status-badge info">可修改评分</span>
+              {% else %}
+                <span class="muted">{{ row.unavailable_reason }}</span>
+              {% endif %}
+            </td>
+            <td class="cell-action">
+              {% if row.can_modify %}
+                <a class="button small" href="/novice/tracks/{{ row.track.id }}/rerate">修改评分</a>
+              {% else %}
+                <button type="button" class="secondary small" disabled>不可修改</button>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="empty-cell">暂无已评分歌曲</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

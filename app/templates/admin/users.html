@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}用户管理{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Users</p>
+    <h1>用户管理</h1>
+    <p class="subtle">普通用户可无密码登录；专家和管理员需要配置密码。</p>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Create</p>
+      <h2>创建用户</h2>
+    </div>
+  </div>
+  <form method="post" action="/admin/users" class="form user-create-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>用户名
+      <input name="username" placeholder="用户名" required>
+    </label>
+    <label>角色
+      <select name="role">
+        {% for role in roles %}<option value="{{ role.value }}">{{ role_label(role.value) }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>密码
+      <input name="password" placeholder="专家 / 管理员密码">
+    </label>
+    <label class="check"><input type="checkbox" name="is_active" checked> 启用</label>
+    <button type="submit">创建用户</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Directory</p>
+      <h2>用户列表</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>用户名</th>
+          <th>角色和状态</th>
+          <th>重置密码</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in users %}
+          <tr>
+            <td><strong>{{ item.username }}</strong></td>
+            <td>
+              <form method="post" action="/admin/users/{{ item.id }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <select name="role">
+                  {% for role in roles %}<option value="{{ role.value }}" {% if item.role == role.value %}selected{% endif %}>{{ role_label(role.value) }}</option>{% endfor %}
+                </select>
+                <label class="check"><input type="checkbox" name="is_active" {% if item.is_active %}checked{% endif %}> 启用</label>
+                <button type="submit" class="small">保存</button>
+              </form>
+            </td>
+            <td>
+              {% if item.role in ["expert", "admin"] %}
+              <form method="post" action="/admin/users/{{ item.id }}/password" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input name="password" placeholder="至少 8 位" required>
+                <button type="submit" class="small secondary">重置</button>
+              </form>
+              {% else %}
+                <span class="muted">无需密码</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="empty-cell">暂无用户</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

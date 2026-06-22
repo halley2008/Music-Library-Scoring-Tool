@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}歌曲列表{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Track Operations</p>
+    <h1>歌曲列表</h1>
+    <p class="subtle">按状态筛选歌曲，查看评分概览，并在列表中快速试听。</p>
+  </div>
+</section>
+
+{% if screening_summary %}
+<section class="panel result-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Screening Result</p>
+      <h2>普通用户初筛批量触发结果</h2>
+    </div>
+  </div>
+  <div class="summary-grid">
+    <div><strong>{{ screening_summary.matched_count }}</strong><span>匹配歌曲</span></div>
+    <div><strong>{{ screening_summary.processed_count }}</strong><span>实际处理</span></div>
+    <div><strong>{{ screening_summary.expert_pending_count }}</strong><span>进入专家池</span></div>
+    <div><strong>{{ screening_summary.rejected_count }}</strong><span>拒绝</span></div>
+    <div><strong>{{ screening_summary.review_pending_count }}</strong><span>待复核</span></div>
+    <div><strong>{{ screening_summary.insufficient_count }}</strong><span>人数不足</span></div>
+    <div><strong>{{ screening_summary.skipped_count }}</strong><span>跳过</span></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <form method="get" class="toolbar">
+    <select name="status" aria-label="状态筛选">
+      <option value="">全部状态</option>
+      {% for item in statuses %}
+        <option value="{{ item.value }}" {% if status == item.value %}selected{% endif %}>{{ status_label(item.value) }}</option>
+      {% endfor %}
+    </select>
+    <input name="keyword" value="{{ keyword }}" placeholder="搜索歌名 / 作者 / 路径">
+    <button type="submit">筛选</button>
+    <a class="button secondary" href="/admin/export/tracks.csv?scope=filtered&status={{ status|urlencode }}&keyword={{ keyword|urlencode }}">导出 CSV</a>
+    <a class="button secondary" href="/admin/export/tracks.xlsx?scope=filtered&status={{ status|urlencode }}&keyword={{ keyword|urlencode }}">导出 Excel</a>
+  </form>
+
+  <form method="post" action="/admin/tracks/novice-screening" class="toolbar screening-toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="keyword" value="{{ keyword }}">
+    <button type="submit" class="secondary">批量触发当前筛选结果初筛</button>
+    <span class="muted">按当前筛选条件处理全部匹配歌曲，仅处理普通用户阶段歌曲。</span>
+  </form>
+
+  <div class="list-player" data-admin-player hidden>
+    <div>
+      <span class="eyebrow">Now Playing</span>
+      <strong data-now-playing>未播放</strong>
+    </div>
+    <audio controls data-admin-audio></audio>
+    <span class="play-error" data-play-error hidden></span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>歌名</th>
+          <th>状态</th>
+          <th>普通用户人数</th>
+          <th>普通用户平均分</th>
+          <th>专家人数</th>
+          <th>专家平均分</th>
+          <th class="cell-action">播放</th>
+          <th class="cell-action">详细</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in tracks %}
+          {% set track = row.track %}
+          <tr>
+            <td>
+              <strong>{{ track.title or "未填写歌名" }}</strong>
+              {% if track.artist %}<span class="row-subtitle">{{ track.artist }}</span>{% endif %}
+            </td>
+            <td><span class="status-badge {{ status_class(track.status) }}">{{ status_label(track.status) }}</span></td>
+            <td class="metric">{{ row.novice_count }}</td>
+            <td class="metric">{{ "%.1f"|format(row.novice_average) if row.novice_average is not none else "-" }}</td>
+            <td class="metric">{{ row.expert_count }}</td>
+            <td class="metric">{{ "%.1f"|format(row.expert_average) if row.expert_average is not none else "-" }}</td>
+            <td class="cell-action">
+              <button type="button" class="secondary small" data-play-url="/tracks/{{ track.id }}/audio" data-play-label="{{ track.title or track.relative_path }}">播放</button>
+            </td>
+            <td class="cell-action"><a class="button small" href="/admin/tracks/{{ track.id }}">详细</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="empty-cell">暂无歌曲</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
